@@ -6,8 +6,8 @@
 // @version      2.3.32
 // @author       X.I.U
 // @description  A more personalized Zhihu experience~
-// @description:zh-CN  精简版：仅保留 移除登录弹窗、屏蔽用户、屏蔽关键词（标题/评论）、默认收起回答、一键收起回答/评论、快捷收起回答/评论（左键两侧空白处）、移除高亮链接、净化搜索热门、净化标题消息、直达问题按钮、默认高清原图（无水印）、置顶显示时间、完整显示时间、显示问题时间、默认站外直链；首页与问题页/回答页统一为隐藏侧栏、居中单栏、灰底白卡片的精简布局
-// @description:zh-TW  精簡版：僅保留 移除登錄彈窗、屏蔽用戶、屏蔽關鍵詞（標題/評論）、默認收起回答、一鍵收起回答/評論、快捷收起回答/評論（左鍵兩側空白處）、移除高亮鏈接、淨化搜索熱門、淨化標題消息、直達問題按鈕、默認高清原圖（無水印）、置頂顯示時間、完整顯示時間、顯示問題時間、默認站外直鏈；首頁與問題頁/回答頁統一為隱藏側欄、居中單欄、灰底白卡片的精簡佈局
+// @description:zh-CN  精简版：仅保留 移除登录弹窗、屏蔽用户、屏蔽关键词（标题/评论）、默认收起回答、一键收起回答/评论、快捷收起回答/评论（左键两侧空白处）、移除高亮链接、清空搜索框默认搜索词与热搜下拉、去掉搜索框蓝色框线、去掉选中文字弹窗与用户标注下划线、净化标题消息、直达问题按钮、默认高清原图（无水印）、置顶显示时间、完整显示时间、显示问题时间、默认站外直链；首页与问题页/回答页统一为隐藏侧栏、居中单栏、灰底白卡片的精简布局
+// @description:zh-TW  精簡版：僅保留 移除登錄彈窗、屏蔽用戶、屏蔽關鍵詞（標題/評論）、默認收起回答、一鍵收起回答/評論、快捷收起回答/評論（左鍵兩側空白處）、移除高亮鏈接、清空搜索框默認搜索詞與熱搜下拉、去掉搜索框藍色框線、去掉選中文字彈窗與用戶標註下劃線、淨化標題消息、直達問題按鈕、默認高清原圖（無水印）、置頂顯示時間、完整顯示時間、顯示問題時間、默認站外直鏈；首頁與問題頁/回答頁統一為隱藏側欄、居中單欄、灰底白卡片的精簡佈局
 // @description:ru  Более персонализированный опыт пользования сайтом Zhihu~
 // @match        *://www.zhihu.com/*
 // @match        *://zhuanlan.zhihu.com/*
@@ -34,6 +34,7 @@
 
 // 精简版说明：基于 X.I.U 的《知乎增强》2.3.32 修改，仅保留上述功能；并修复现行知乎页面下「收起回答」相关选择器失效的问题。
 // 附加精简样式：除首页外，问题页 / 回答页也套用同一套「居中单栏 + 隐藏侧栏 + 白色卡片」布局（见 injectHomeCleanStyle）。
+// 附加清理：去掉选中文字的划词工具条、用户标注/划线下划线、搜索框蓝色边框与默认搜索词（始终生效，无菜单开关）。
 
 var menu_ALL = [
     ['menu_defaultCollapsedAnswer', '默认收起回答', '默认收起回答', true],
@@ -45,7 +46,6 @@ var menu_ALL = [
     ['menu_blockKeywordsComment', '屏蔽关键词 - 评论区', '屏蔽关键词 - 评论区', true],
     ['menu_customBlockKeywords', '自定义屏蔽关键词', '自定义屏蔽关键词', []],
     ['menu_cleanHighlightLink', '移除高亮链接 (高亮的文字链接)', '移除高亮链接', true],
-    ['menu_cleanSearch', '净化搜索热门 (默认搜索词及热门搜索)', '净化搜索热门', false],
     ['menu_cleanTitles', '净化标题消息 (标题中的私信/消息)', '净化标题提醒', false],
     ['menu_publishTop', '置顶显示时间', '置顶显示时间', true],
     ['menu_toQuestion', '直达问题按钮', '直达问题按钮', true]
@@ -1093,17 +1093,75 @@ function cleanTitles() {
 }
 
 
-// 净化搜索热门
+// 清空搜索框的默认搜索词（placeholder，知乎会轮换热搜词写入），并隐藏搜索下拉里的热搜项
+var cleanSearchIntervalStarted = false
 function cleanSearch() {
-    if (!menu_value('menu_cleanSearch')) return
-
-    const el = document.querySelector('.SearchBar-input > input');
-    const observer = new MutationObserver((mutationsList, observer) => {
-        if (mutationsList[0].attributeName === 'placeholder' && mutationsList[0].target.placeholder != '') mutationsList[0].target.placeholder = '';
+    const selector = '.SearchBar-input input, .SearchBar input';
+    const clearPlaceholder = function () {
+        document.querySelectorAll(selector).forEach(function (el) {
+            if (el.placeholder !== '') el.placeholder = '';
+        });
+    };
+    const observer = new MutationObserver(function (mutationsList) {
+        for (const mutation of mutationsList) {
+            if (mutation.type === 'attributes' && mutation.attributeName === 'placeholder' && mutation.target.placeholder !== '') {
+                mutation.target.placeholder = '';
+            }
+        }
     });
-    el.placeholder = '';
-    observer.observe(el, { attributes: true });
-    document.documentElement.appendChild(document.createElement('style')).textContent = '.AutoComplete-group > .SearchBar-label:not(.SearchBar-label--history), .AutoComplete-group > [id^="AutoComplete2-topSearch-"], .AutoComplete-group > [id^="AutoComplete3-topSearch-"] {display: none !important;}';
+    const bind = function () {
+        document.querySelectorAll(selector).forEach(function (el) {
+            observer.observe(el, { attributes: true, attributeFilter: ['placeholder'] });
+            if (el.placeholder !== '') el.placeholder = '';
+        });
+    };
+    if (!document.getElementById('zhihu-e-clean-search')) {
+        const style = document.createElement('style');
+        style.id = 'zhihu-e-clean-search';
+        style.textContent = '.AutoComplete-group > .SearchBar-label:not(.SearchBar-label--history), .SearchBar-menu .AutoComplete-group > [id^="AutoComplete"][id*="-topSearch-"], .AutoComplete-group > [id^="AutoComplete2-topSearch-"], .AutoComplete-group > [id^="AutoComplete3-topSearch-"] {display: none !important;}';
+        (document.head || document.documentElement).appendChild(style);
+    }
+    bind();
+    if (!cleanSearchIntervalStarted) { // 顶栏/搜索框在 SPA 路由切换或重渲染后可能被替换成新节点，定时补绑并兜底清空
+        cleanSearchIntervalStarted = true;
+        setInterval(function () { bind(); clearPlaceholder(); }, 500);
+    }
+}
+
+
+// 移除选中文字后弹出的划词工具条（复制 / 喜欢 / 评论 / AI 解释 浮层）
+function markSelectionPopup(el) {
+    if (!el || el.nodeType !== 1 || el.parentElement !== document.body || el.id === 'root') return
+    if (el.hasAttribute('data-zhihu-e-selection-popup')) return
+    if (el.querySelector('svg.ZDI--Repeat24') && el.querySelector('svg.ZDI--Heart24') && el.querySelector('svg.ZDI--ChatBubble24')) {
+        el.setAttribute('data-zhihu-e-selection-popup', '')
+        return
+    }
+    // 兜底：图标类名变化时，按「复制 + AI 解释/喜欢/评论」短文本识别
+    const text = (el.textContent || '').replace(/\s+/g, '')
+    if (text.length > 0 && text.length <= 30 && text.indexOf('复制') > -1 && (text.indexOf('AI解释') > -1 || text.indexOf('喜欢') > -1 || text.indexOf('评论') > -1) && el.querySelector('svg')) {
+        el.setAttribute('data-zhihu-e-selection-popup', '')
+    }
+}
+function removeSelectionPopup() {
+    if (!document.body) return
+    const scan = function (node) {
+        if (!node || node.nodeType !== 1) return
+        if (node.closest && node.closest('#root')) return // 主应用内部的变动直接跳过
+        let top = node
+        while (top.parentElement && top.parentElement !== document.body) top = top.parentElement
+        if (top.parentElement === document.body) markSelectionPopup(top)
+    }
+    for (const child of document.body.children) markSelectionPopup(child)
+    const observer = new MutationObserver(function (mutationsList) {
+        for (const mutation of mutationsList) {
+            if (mutation.type !== 'childList') continue
+            if (mutation.target.closest && mutation.target.closest('#root')) continue // 主应用内部的变动直接跳过，开销最小
+            for (const node of mutation.addedNodes) { if (node.nodeType === 1) scan(node) }
+            if (mutation.target !== document.body) scan(mutation.target)
+        }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
 }
 
 
@@ -1349,6 +1407,80 @@ window.addEventListener('urlchange', injectHomeCleanStyle)
 injectHomeCleanStyle()
 
 
+// 全站通用清理样式（www.zhihu.com 与 zhuanlan.zhihu.com 都生效；@run-at document-start 首帧注入，避免闪烁）
+function injectExtraCleanStyle() {
+    if (document.getElementById('zhihu-e-extra-clean')) return
+    const style = document.createElement('style')
+    style.id = 'zhihu-e-extra-clean'
+    style.textContent = `
+  /* 顶栏搜索框：去掉蓝色边框/焦点光圈，改为无边框；默认搜索词占位文字透明（JS 还会清空 placeholder 属性） */
+  .SearchBar .SearchBar-input,
+  .SearchBar .SearchBar-input:hover,
+  .SearchBar .SearchBar-input:focus,
+  .SearchBar .SearchBar-input:focus-within {
+    border-color: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .SearchBar .SearchBar-input input,
+  .SearchBar .SearchBar-input input:hover,
+  .SearchBar .SearchBar-input input:focus {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .SearchBar .SearchBar-input input::placeholder {
+    color: transparent !important;
+    opacity: 0 !important;
+  }
+
+  /* 选中文字后弹出的划词工具条（复制 / 喜欢 / 评论 / AI 解释）：
+     结构兜底用 CSS 直接隐藏，JS 还会给识别到的浮层加上 data-zhihu-e-selection-popup 属性 */
+  body > div:not(#root):has(svg.ZDI--Repeat24):has(svg.ZDI--Heart24):has(svg.ZDI--ChatBubble24),
+  [data-zhihu-e-selection-popup] {
+    display: none !important;
+  }
+
+  /* 用户标注 / 划线：去掉虚线下划线、评论小气泡与点击交互（知乎目前使用 1px dashed 下边框） */
+  .highlight-wrap,
+  .highlight-wrap.other,
+  .highlight-wrap.has-comments,
+  [data-highlight-id] {
+    border: 0 !important;
+    border-bottom: 0 !important;
+    outline: none !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    padding-bottom: 0 !important;
+    text-decoration: none !important;
+    cursor: text !important;
+    pointer-events: none !important;
+  }
+  .highlight-wrap::before,
+  .highlight-wrap::after,
+  .highlight-wrap.has-comments::after,
+  [data-highlight-id]::before,
+  [data-highlight-id]::after {
+    content: none !important;
+    display: none !important;
+  }
+`
+    const parent = document.head || document.documentElement
+    if (parent) {
+        parent.appendChild(style)
+    } else {
+        const readyObserver = new MutationObserver(function () {
+            const readyParent = document.head || document.documentElement
+            if (!readyParent) return
+            readyObserver.disconnect()
+            if (!document.getElementById('zhihu-e-extra-clean')) readyParent.appendChild(style)
+        })
+        readyObserver.observe(document, { childList: true, subtree: true })
+    }
+}
+injectExtraCleanStyle()
+
+
 // 自定义 urlchange 事件（用来监听 URL 变化）
 function addUrlChangeEvent() {
     history.pushState = ( f => function pushState(){
@@ -1492,8 +1624,9 @@ function runWhenDomReady(fn) {
         originalPic();directLink(); // 先立即执行一次
         setInterval(originalPic,500); //                                       默认高清原图（无水印）
         setInterval(directLink, 500); //                                       默认站外直链
+        cleanSearch(); //                                                      清空搜索框默认搜索词/热搜下拉（含 zhuanlan 顶栏）
+        removeSelectionPopup(); //                                             去掉选中文字后弹出的划词工具条
         if (location.hostname != 'zhuanlan.zhihu.com') {
-            if (location.pathname.indexOf('/column/') === -1) cleanSearch(); //净化搜索热门
             collapsedAnswer(); //                                              一键收起回答
         }
         blockKeywords('comment'); //                                           屏蔽指定关键词（评论）
