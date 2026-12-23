@@ -1144,19 +1144,44 @@ function removeSelectionPopup() {
 }
 
 
+// 专栏页吸顶标签栏修正（「专栏介绍 / 已更内容」）：
+// 顶栏已被清理样式改为随页面滚动（不再固定），但原吸顶条仍按 top: 52px 给固定顶栏留位，
+// 滚动时会悬在页面中上部遮住正文（上方还能看到正文滚过）。这里改为让标签栏紧贴视口顶部。
+function fixColumnTabs() {
+    if (location.hostname !== 'www.zhihu.com' || location.pathname.indexOf('/column/') !== 0) return
+    const main = document.querySelector('main.App-main')
+    if (!main) return
+    const candidates = main.querySelectorAll(':scope > div > *')
+    candidates.forEach(function (el) {
+        if (getComputedStyle(el).position !== 'sticky') return
+        const first = el.firstElementChild
+        const firstHeight = first ? first.getBoundingClientRect().height : 0
+        // 原生设计里吸顶条顶部有一段 10px 占位条（被固定顶栏遮住）；顶栏不再固定后把它一起移出视口，只留标签栏贴住顶部
+        const offset = firstHeight > 0 && firstHeight <= 20 ? -Math.round(firstHeight) : 0
+        if (!el.hasAttribute('data-zhihu-e-column-tabs')) el.setAttribute('data-zhihu-e-column-tabs', '')
+        const offsetText = offset + 'px'
+        if (el.style.getPropertyValue('--zhihu-e-column-tabs-offset') !== offsetText) el.style.setProperty('--zhihu-e-column-tabs-offset', offsetText)
+    })
+}
+
+
 // 全站清理样式（原 Stylus UserStyle「zhihu-home-clean.user.css」合并进脚本；在 www.zhihu.com 所有页面生效：首页/问题页/回答页/搜索页等，仅排除登录页）
 function injectHomeCleanStyle() {
     const isCleanPage = location.hostname === 'www.zhihu.com' && !/^\/signin(?:[/?#]|$)/.test(location.pathname)
     const isHomeFeed = ['/','/hot','/follow','/column-square','/ring-feeds'].indexOf(location.pathname) !== -1
     const isQuestionPage = /^\/(?:question|answer)(?:\/|$)/.test(location.pathname)
+    const isColumnPage = /^\/column\//.test(location.pathname)
     // 首页信息流要撑出滚动条高度：原逻辑在 start() 之后才插入这条样式，滚动条晚一步出现会让整页横向跳一下
     // 问题页 / 回答页通过 html[data-zhihu-e-question-page] 单独启用「与首页一致的精简单栏」规则（支持带 /answer/ 的回答页）
+    // 专栏页通过 html[data-zhihu-e-column-page] 修正吸顶标签栏（「专栏介绍 / 已更内容」）的位置
     const applyPageAttrs = function () {
         if (!document.documentElement) return false
         if (isCleanPage && isHomeFeed) document.documentElement.setAttribute('data-zhihu-e-home-feed', '')
         else document.documentElement.removeAttribute('data-zhihu-e-home-feed')
         if (isCleanPage && isQuestionPage) document.documentElement.setAttribute('data-zhihu-e-question-page', '')
         else document.documentElement.removeAttribute('data-zhihu-e-question-page')
+        if (isCleanPage && isColumnPage) document.documentElement.setAttribute('data-zhihu-e-column-page', '')
+        else document.documentElement.removeAttribute('data-zhihu-e-column-page')
         return true
     }
     let homeCleanStyle = document.getElementById('zhihu-e-home-clean')
@@ -1245,6 +1270,13 @@ function injectHomeCleanStyle() {
   /* 首页信息流：撑出滚动条所需高度，避免滚动条在 start() 后突然出现导致整页横向跳动（由 html[data-zhihu-e-home-feed] 按路由开关） */
   html[data-zhihu-e-home-feed] .Topstory-container {
     min-height: 1500px !important;
+  }
+
+  /* 专栏页：顶栏已被改为随页面滚动（不再固定），原吸顶标签栏「专栏介绍 / 已更内容」仍按 top: 52px
+     给固定顶栏留位，滚动时会悬在页面中上部遮住正文。由 JS 标记 data-zhihu-e-column-tabs 并计算
+     --zhihu-e-column-tabs-offset（把原先被顶栏遮住的顶部占位条一起移出视口），让标签栏紧贴视口顶部 */
+  html[data-zhihu-e-column-page] [data-zhihu-e-column-tabs] {
+    top: var(--zhihu-e-column-tabs-offset, 0px) !important;
   }
 
   /* ================= 问题页 / 回答页：与首页一致的精简单栏 =================
@@ -1615,6 +1647,9 @@ function runWhenDomReady(fn) {
         setInterval(originalPic,500); //                                       默认高清原图（无水印）
         setInterval(directLink, 500); //                                       默认站外直链
         removeSelectionPopup(); //                                             去掉选中文字后弹出的划词工具条
+        fixColumnTabs(); //                                                    专栏页吸顶标签栏紧贴视口顶部
+        window.addEventListener('urlchange', fixColumnTabs);
+        setInterval(fixColumnTabs, 800); //                                    专栏页路由切换/重渲染后补标记
         if (location.hostname != 'zhuanlan.zhihu.com') {
             if (location.pathname.indexOf('/column/') === -1) cleanSearch(); //净化搜索热门
             collapsedAnswer(); //                                              一键收起回答
