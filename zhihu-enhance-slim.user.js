@@ -1474,14 +1474,20 @@ function injectHomeCleanStyle() {
     box-sizing: border-box !important;
   }
 
-  /* 3. 封面图 → 白色卡片（上下 16px、左右 1em） */
+  /* 3. 顶部封面大图：不套卡片底（透明、无内边距），直接与文章白色大卡片严格同宽（704px，窄屏随列宽自适应；
+        知乎原生给封面容器设了 max-width: 690px，这里一并解除） */
   html[data-zhihu-e-article-page] div:has(> article.Post-Main) > div:first-child {
     width: 100% !important;
+    max-width: 100% !important;
     margin: 0 0 10px !important;
-    padding: 16px 1em !important;
-    background: #fff !important;
+    padding: 0 !important;
+    background: transparent !important;
     border-radius: 0 !important;
     box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] div:has(> article.Post-Main) > div:first-child > div {
+    width: 100% !important;
+    max-width: 100% !important;
   }
   html[data-zhihu-e-article-page] div:has(> article.Post-Main) > div:first-child img {
     max-width: 100% !important;
