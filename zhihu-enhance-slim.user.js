@@ -6,8 +6,8 @@
 // @version      2.3.32
 // @author       X.I.U
 // @description  A more personalized Zhihu experience~
-// @description:zh-CN  精简版：仅保留 移除登录弹窗、屏蔽用户、屏蔽关键词（标题/评论）、默认收起回答、一键收起回答/评论、快捷收起回答/评论（左键两侧空白处）、移除高亮链接、净化搜索热门（默认搜索词及热门搜索）、去掉选中文字弹窗与用户标注下划线、净化标题消息、直达问题按钮、默认高清原图（无水印）、置顶显示时间、完整显示时间、显示问题时间、默认站外直链；首页与问题页/回答页统一为隐藏侧栏、居中单栏、灰底白卡片的精简布局；搜索框改为低可见度浅灰边框、浅色放大镜与浅灰提示词
-// @description:zh-TW  精簡版：僅保留 移除登錄彈窗、屏蔽用戶、屏蔽關鍵詞（標題/評論）、默認收起回答、一鍵收起回答/評論、快捷收起回答/評論（左鍵兩側空白處）、移除高亮鏈接、淨化搜索熱門（默認搜索詞及熱門搜索）、去掉選中文字彈窗與用戶標註下劃線、淨化標題消息、直達問題按鈕、默認高清原圖（無水印）、置頂顯示時間、完整顯示時間、顯示問題時間、默認站外直鏈；首頁與問題頁/回答頁統一為隱藏側欄、居中單欄、灰底白卡片的精簡佈局；搜索框改為低可見度淺灰邊框、淺色放大鏡與淺灰提示詞
+// @description:zh-CN  精简版：仅保留 移除登录弹窗、屏蔽用户、屏蔽关键词（标题/评论）、默认收起回答、一键收起回答/评论、快捷收起回答/评论（左键两侧空白处）、移除高亮链接、净化搜索热门（默认搜索词及热门搜索）、去掉选中文字弹窗与用户标注下划线、净化标题消息、直达问题按钮、默认高清原图（无水印）、置顶显示时间、完整显示时间、显示问题时间、默认站外直链；首页与问题页/回答页统一为隐藏侧栏、居中单栏、灰底白卡片的精简布局；专栏文章页套用与回答页一致的居中单栏白卡片布局；搜索框改为低可见度浅灰边框、浅色放大镜与浅灰提示词
+// @description:zh-TW  精簡版：僅保留 移除登錄彈窗、屏蔽用戶、屏蔽關鍵詞（標題/評論）、默認收起回答、一鍵收起回答/評論、快捷收起回答/評論（左鍵兩側空白處）、移除高亮鏈接、淨化搜索熱門（默認搜索詞及熱門搜索）、去掉選中文字彈窗與用戶標註下劃線、淨化標題消息、直達問題按鈕、默認高清原圖（無水印）、置頂顯示時間、完整顯示時間、顯示問題時間、默認站外直鏈；首頁與問題頁/回答頁統一為隱藏側欄、居中單欄、灰底白卡片的精簡佈局；專欄文章頁套用與回答頁一致的居中單欄白卡片佈局；搜索框改為低可見度淺灰邊框、淺色放大鏡與淺灰提示詞
 // @description:ru  Более персонализированный опыт пользования сайтом Zhihu~
 // @match        *://www.zhihu.com/*
 // @match        *://zhuanlan.zhihu.com/*
@@ -33,7 +33,7 @@
 'use strict';
 
 // 精简版说明：基于 X.I.U 的《知乎增强》2.3.32 修改，仅保留上述功能；并修复现行知乎页面下「收起回答」相关选择器失效的问题。
-// 附加精简样式：除首页外，问题页 / 回答页也套用同一套「居中单栏 + 隐藏侧栏 + 白色卡片」布局（见 injectHomeCleanStyle）。
+// 附加精简样式：除首页外，问题页 / 回答页 / 专栏文章页（zhuanlan.zhihu.com/p/...）也套用同一套「居中单栏 + 隐藏侧栏 + 白色卡片」布局（见 injectHomeCleanStyle）。
 // 附加清理：去掉选中文字的划词工具条、用户标注/划线下划线；搜索框改为低可见度浅灰边框、浅色放大镜与浅灰提示词（始终生效）。
 
 var menu_ALL = [
@@ -1165,15 +1165,39 @@ function fixColumnTabs() {
 }
 
 
-// 全站清理样式（原 Stylus UserStyle「zhihu-home-clean.user.css」合并进脚本；在 www.zhihu.com 所有页面生效：首页/问题页/回答页/搜索页等，仅排除登录页）
+// 专栏文章页（zhuanlan.zhihu.com/p/...）：底部吸附操作条对齐文章卡片
+// 知乎 JS 写入的内联 left / width 基于正文内容区，且窗口尺寸变化时不一定及时更新；
+// 这里按文章卡片 article.Post-Main 的实际位置和宽度写入 CSS 变量，供样式覆盖吸附条的 left / width。
+function syncArticleLayout() {
+    if (location.hostname !== 'zhuanlan.zhihu.com' || location.pathname.indexOf('/p/') !== 0) return
+    const root = document.documentElement
+    if (!root) return
+    const card = document.querySelector('article.Post-Main')
+    if (!card) return
+    const rect = card.getBoundingClientRect()
+    if (!rect.width) return
+    const leftText = rect.left.toFixed(1) + 'px'
+    const widthText = rect.width.toFixed(1) + 'px'
+    if (root.style.getPropertyValue('--zhihu-e-article-left') !== leftText) root.style.setProperty('--zhihu-e-article-left', leftText)
+    if (root.style.getPropertyValue('--zhihu-e-article-width') !== widthText) root.style.setProperty('--zhihu-e-article-width', widthText)
+    if (!root.hasAttribute('data-zhihu-e-article-layout')) root.setAttribute('data-zhihu-e-article-layout', '')
+}
+
+
+// 全站清理样式（原 Stylus UserStyle「zhihu-home-clean.user.css」合并进脚本；在 www.zhihu.com 所有页面（首页/问题页/回答页/专栏页/搜索页等，仅排除登录页）
+// 以及 zhuanlan.zhihu.com 的专栏文章页（/p/...）生效）
 function injectHomeCleanStyle() {
-    const isCleanPage = location.hostname === 'www.zhihu.com' && !/^\/signin(?:[/?#]|$)/.test(location.pathname)
-    const isHomeFeed = ['/','/hot','/follow','/column-square','/ring-feeds'].indexOf(location.pathname) !== -1
-    const isQuestionPage = /^\/(?:question|answer)(?:\/|$)/.test(location.pathname)
-    const isColumnPage = /^\/column\//.test(location.pathname)
+    const isWww = location.hostname === 'www.zhihu.com'
+    const isZhuanlan = location.hostname === 'zhuanlan.zhihu.com'
+    const isCleanPage = (isWww && !/^\/signin(?:[/?#]|$)/.test(location.pathname)) || (isZhuanlan && /^\/p\//.test(location.pathname))
+    const isHomeFeed = isWww && ['/','/hot','/follow','/column-square','/ring-feeds'].indexOf(location.pathname) !== -1
+    const isQuestionPage = isWww && /^\/(?:question|answer)(?:\/|$)/.test(location.pathname)
+    const isColumnPage = isWww && /^\/column\//.test(location.pathname)
+    const isArticlePage = isZhuanlan && /^\/p\//.test(location.pathname)
     // 首页信息流要撑出滚动条高度：原逻辑在 start() 之后才插入这条样式，滚动条晚一步出现会让整页横向跳一下
     // 问题页 / 回答页通过 html[data-zhihu-e-question-page] 单独启用「与首页一致的精简单栏」规则（支持带 /answer/ 的回答页）
     // 专栏页通过 html[data-zhihu-e-column-page] 修正吸顶标签栏（「专栏介绍 / 已更内容」）的位置
+    // 专栏文章页（zhuanlan.zhihu.com/p/...）通过 html[data-zhihu-e-article-page] 套用「与回答页一致」的居中单栏白卡片布局
     const applyPageAttrs = function () {
         if (!document.documentElement) return false
         if (isCleanPage && isHomeFeed) document.documentElement.setAttribute('data-zhihu-e-home-feed', '')
@@ -1182,6 +1206,8 @@ function injectHomeCleanStyle() {
         else document.documentElement.removeAttribute('data-zhihu-e-question-page')
         if (isCleanPage && isColumnPage) document.documentElement.setAttribute('data-zhihu-e-column-page', '')
         else document.documentElement.removeAttribute('data-zhihu-e-column-page')
+        if (isCleanPage && isArticlePage) document.documentElement.setAttribute('data-zhihu-e-article-page', '')
+        else document.documentElement.removeAttribute('data-zhihu-e-article-page')
         return true
     }
     let homeCleanStyle = document.getElementById('zhihu-e-home-clean')
@@ -1397,6 +1423,143 @@ function injectHomeCleanStyle() {
     margin-left: -1em !important;
     padding-left: 1em !important;
     padding-right: 1em !important;
+  }
+
+  /* ================= 专栏文章页（zhuanlan.zhihu.com/p/...）：与回答页一致的精简单栏 =================
+     外层（隐藏左右侧栏、重置 CSS 变量、顶栏随页面滚动、灰底等）沿用上面的通用规则；
+     这里再把文章页原来的白色大底板拆成「704px 居中列 + 灰底上的独立白卡片」，
+     卡片内边距、间距与问题页 / 回答页保持一致。 */
+
+  /* 1. 主内容外层改为自适应并去掉 80px 固定留白；原整列白色大底板改为透明，露出灰底 */
+  html[data-zhihu-e-article-page] main.App-main,
+  html[data-zhihu-e-article-page] .Post-content,
+  html[data-zhihu-e-article-page] .Post-content > div:has(> [data-tshape-right-sidebar]),
+  html[data-zhihu-e-article-page] .Post-content div:has(> div > .Post-Main) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] .Post-content div:has(> div > .Post-Main) {
+    padding: 0 !important;
+    background: transparent !important;
+  }
+  html[data-zhihu-e-article-page] .Post-content > div:has(> [data-tshape-right-sidebar]) {
+    display: block !important;
+  }
+  /* 顶栏不再固定后，文章吸顶标题条（若出现）改贴视口顶部（原 top: 58px 是给固定顶栏留位） */
+  html[data-zhihu-e-article-page] .Post-content > div:has(+ div .Post-Main) {
+    top: 0px !important;
+  }
+  /* 隐藏文章滚动后出现的吸顶迷你标题栏（.ColumnPageHeader，原生按内容+右侧栏整宽定位，会横跨到栏外；
+     回答页没有这条栏，统一去掉更简洁） */
+  html[data-zhihu-e-article-page] .ColumnPageHeader {
+    display: none !important;
+  }
+
+  /* 2. 文章主体列（封面 / 正文 / 评论）与推荐阅读：704px 内容 + 两侧各 16px 边距，与问题页一致 */
+  html[data-zhihu-e-article-page] .Post-content div:has(> article.Post-Main) {
+    width: 100% !important;
+    max-width: 736px !important;
+    min-width: 0 !important;
+    margin: 0 auto !important;
+    padding: 10px 16px 0 !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] .Recommendations-Main {
+    width: 100% !important;
+    max-width: 736px !important;
+    margin: 0 auto !important;
+    padding: 0 16px 24px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* 3. 封面图 → 白色卡片（上下 16px、左右 1em） */
+  html[data-zhihu-e-article-page] div:has(> article.Post-Main) > div:first-child {
+    width: 100% !important;
+    margin: 0 0 10px !important;
+    padding: 16px 1em !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] div:has(> article.Post-Main) > div:first-child img {
+    max-width: 100% !important;
+  }
+
+  /* 4. 文章卡片：标题 + 作者 + 正文 + 所属专题 + 时间 / 话题 / 底部操作栏，统一在一张白色卡片中 */
+  html[data-zhihu-e-article-page] article.Post-Main {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 10px !important;
+    padding: 20px 1em !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] article.Post-Main > header,
+  html[data-zhihu-e-article-page] article.Post-Main > div {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] article.Post-Main .Post-Title {
+    font-family: SF Pro, PingFang SC !important;
+  }
+  html[data-zhihu-e-article-page] article.Post-Main .Post-RichTextContainer,
+  html[data-zhihu-e-article-page] article.Post-Main .RichText {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* 5. 文章底部评论区 → 白色卡片 */
+  html[data-zhihu-e-article-page] article.Post-Main + div {
+    width: 100% !important;
+    margin: 0 0 10px !important;
+    padding: 20px 1em !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] article.Post-Main + div .Comments-container {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* 6. 推荐阅读：标题 + 三张白底直角卡片，宽度与正文列一致（隐藏左右翻页箭头，三张卡片三等分） */
+  html[data-zhihu-e-article-page] .Recommendations-Main .BlockTitle {
+    margin: 0 0 10px !important;
+    padding: 0 !important;
+  }
+  html[data-zhihu-e-article-page] .Recommendations-List {
+    width: 100% !important;
+    margin: 0 !important;
+    display: flex !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    box-sizing: border-box !important;
+  }
+  html[data-zhihu-e-article-page] .Recommendations-List .PagingButton {
+    display: none !important;
+  }
+  html[data-zhihu-e-article-page] .Recommendations-List .PostItem {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* 7. 文章阅读时底部吸附操作条：知乎 JS 用「正文内容区左边界」写入内联 left / width，不随窗口尺寸可靠更新；
+     由 JS（syncArticleLayout）按文章卡片的实际位置 / 宽度写入 CSS 变量，这里让操作条外沿与文章卡片对齐、
+     内部按钮仍与正文左边界对齐（与问题页的吸附操作条处理一致） */
+  html[data-zhihu-e-article-page][data-zhihu-e-article-layout] .RichContent-actions.is-fixed {
+    left: var(--zhihu-e-article-left) !important;
+    width: var(--zhihu-e-article-width) !important;
+    padding-left: 1em !important;
+    padding-right: 1em !important;
+    box-sizing: border-box !important;
   }
 `
     let parent = document.head || document.documentElement
@@ -1648,8 +1811,10 @@ function runWhenDomReady(fn) {
         setInterval(directLink, 500); //                                       默认站外直链
         removeSelectionPopup(); //                                             去掉选中文字后弹出的划词工具条
         fixColumnTabs(); //                                                    专栏页吸顶标签栏紧贴视口顶部
-        window.addEventListener('urlchange', fixColumnTabs);
-        setInterval(fixColumnTabs, 800); //                                    专栏页路由切换/重渲染后补标记
+        syncArticleLayout(); //                                                专栏文章页底部吸附条与文章卡片对齐
+        window.addEventListener('urlchange', function () { fixColumnTabs(); syncArticleLayout(); });
+        window.addEventListener('resize', function () { fixColumnTabs(); syncArticleLayout(); });
+        setInterval(function () { fixColumnTabs(); syncArticleLayout(); }, 800); // 路由切换 / 重渲染 / 窗口尺寸变化后补处理
         if (location.hostname != 'zhuanlan.zhihu.com') {
             if (location.pathname.indexOf('/column/') === -1) cleanSearch(); //净化搜索热门
             collapsedAnswer(); //                                              一键收起回答
